@@ -30,7 +30,6 @@ def load_img_for_msfa(filepath, msfa_size):
 
 def randcrop(a, crop_size):
     wid, hei, nband = a.shape
-    # 确保裁剪尺寸不会超过图像的任何维度
     if crop_size > wid or crop_size > hei:
         raise ValueError(f"Crop size ({crop_size}) must be less than the dimensions of the input array (h:{hei}, w:{wid}).")
     
@@ -132,11 +131,10 @@ class DatasetFromFolder(data.Dataset):
         # data: whc or hwc
         data_min, data_max = get_data_min_max(dataset_name)
         num_dims = data.ndim
-        # 将 mean 和 std 转换为 合适形状 以便广播
-        if num_dims == 3:  # 三维数据 whc 或 hwc
+        if num_dims == 3: 
             data_min = np.array(data_min, dtype=data.dtype).reshape(1, 1, -1)
             data_max = np.array(data_max, dtype=data.dtype).reshape(1, 1, -1)
-        elif num_dims == 2:  # 二维数据 hc 或 wc
+        elif num_dims == 2: 
             data_min = np.array(data_min, dtype=data.dtype).reshape(1, -1)
             data_max = np.array(data_max, dtype=data.dtype).reshape(1, -1)
         else:
@@ -146,11 +144,11 @@ class DatasetFromFolder(data.Dataset):
 
     def augment_data(self, data):
         if np.random.uniform() < 0.5:
-            data = np.fliplr(data).copy()  # 使用.copy()确保数据副本没有负步长
+            data = np.fliplr(data).copy()  
         if np.random.uniform() < 0.5:
-            data = np.flipud(data).copy()  # 使用.copy()确保数据副本没有负步长
-        if np.random.uniform() < 1.0:  # 假设总是要旋转
-            data = np.rot90(data, k=np.random.randint(0, 4)).copy()  # 使用.copy()确保数据副本没有负步长
+            data = np.flipud(data).copy()  
+        if np.random.uniform() < 1.0: 
+            data = np.rot90(data, k=np.random.randint(0, 4)).copy() 
         return data
     
     def __getitem__(self, index):
@@ -214,13 +212,11 @@ class RawDatasetFromFolder(data.Dataset):
     def linear_norm(data, dataset_name):
         # data: whc or hwc
         data_min, data_max = get_data_min_max(dataset_name)
-        # 获取输入数据的维度数
         num_dims = data.ndim
-        # 将 mean 和 std 转换为 合适形状 以便广播
-        if num_dims == 3:  # 三维数据 whc 或 hwc
+        if num_dims == 3: 
             data_min = np.array(data_min, dtype=data.dtype).reshape(1, 1, -1)
             data_max = np.array(data_max, dtype=data.dtype).reshape(1, 1, -1)
-        elif num_dims == 2:  # 二维数据 hc 或 wc
+        elif num_dims == 2: 
             data_min = np.array(data_min, dtype=data.dtype).reshape(1, -1)
             data_max = np.array(data_max, dtype=data.dtype).reshape(1, -1)
         else:

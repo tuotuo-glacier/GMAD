@@ -14,7 +14,7 @@ from torch.autograd import Variable
 from network.lapsrn import L1_Charbonnier_mean_loss, L1_Charbonnier_loss
 from network.USD_LSA import reconstruction_loss
 # network
-from network.lapsrn import DeepNet_NRITE as noMCM
+from network.lapsrn import DeepNet_NRITE as GMAD
 from network.MCAN import Net as MCAN
 from network.USD_LSA import Mpattern_opt as USD
 from network.SpNet import resblock, conv_relu_res_relu_block
@@ -32,8 +32,8 @@ def parse_option():
     # Training settings
     parser = argparse.ArgumentParser(description="PyTorch LapSRN")
       
-    parser.add_argument("--mode", type=str, default='test', help="train/test/test_noGT/USD_EItrain") 
-    parser.add_argument("--network", type=str, default="USD_LSA", help="noMCM/MCAN/InNet/SpNet/USD_LSA")
+    parser.add_argument("--mode", type=str, default='test') 
+    parser.add_argument("--network", type=str, default="USD_LSA")
     
     parser.add_argument("--dataset_name", default="CAVE", type=str, help="CAVE, CAVE_dip, NTIRE, Mosaic25, Mosaic25_dip, Stereo, Stereo_dip, ICVL")
     parser.add_argument('--msfa_size', '-uf',  type=int,    default=4,     help="the size of square msfa")
@@ -56,13 +56,13 @@ def parse_option():
 
     parser.add_argument("--resume",     default="", type=str, help="Path to checkpoint (default: none)")
     parser.add_argument("--pretrained",   default="", type=str, help="path to pretrained model (default: None)")
-    parser.add_argument('--train_root',   type=str, default="/home/homesdb/jhluo/COMPARE/detect/Stereo_hardpatch/")
-    parser.add_argument('--val_root',     type=str, default="/home/homesdb/jhluo/DataSets/small_stereo/small_stereo_val_dip/")
-    parser.add_argument('--test_root',    type=str, default="/home/homesdb/jhluo/DataSets/tmp/")
+    parser.add_argument('--train_root',   type=str, default="")
+    parser.add_argument('--val_root',     type=str, default="")
+    parser.add_argument('--test_root',    type=str, default="")
    
-    parser.add_argument('--save_folder',       type=str, default="/home/homesdb/jhluo/DataSets/COMPARE_result/CATT/USD/")    # 
+    parser.add_argument('--save_folder',       type=str, default="")    # 
     parser.add_argument('--saveOutput_flag',   default=True)
-    parser.add_argument('--img_save_folder',   type=str, default="/home/homesdb/jhluo/DataSets/COMPARE_result/CATT/USD/", help="output image save folder.")
+    parser.add_argument('--img_save_folder',   type=str, default="", help="output image save folder.")
     
     return parser.parse_args()
 
@@ -91,7 +91,6 @@ def trainAndValidate(opt, model):
     criterion = L1_Charbonnier_loss()
     criterion = criterion.cuda()
     optimizer = optim.Adam(filter(lambda p: p.requires_grad, model.parameters()), lr=opt.lr)
-    # early_stopping = EarlyStopping(opt.patience)
     
     save_opt(opt)
 
@@ -129,46 +128,6 @@ def testAndLog(opt, model):
     test_results = val(test_loader, model, 1, opt)
 
 
-def unsupervisedTrain(opt, model):
-    criterion = L1_Charbonnier_mean_loss().cuda()
-    criterion1 = reconstruction_loss(opt.msfa_size).cuda()
-    print(f"===> Loading {opt.dataset_name} datasets")
-    if opt.dataset_name == "NTIRE": 
-        train_set = get_train_NTIRE(opt)
-        val_set = get_val_NTIRE(opt)
-    elif opt.dataset_name == "Stereo":  
-        train_set = get_train_Stereo(opt)
-        val_set = get_val_Stereo(opt)
-    elif opt.dataset_name in ["CAVE", "CAVE_dip"]: 
-        train_set = get_train_CAVE16(opt)
-        val_set = get_val_CAVE16(opt)
-    elif opt.dataset_name == "ICVL": 
-        train_set = get_train_ICVL16(opt)
-        val_set = get_val_ICVL16(opt)
-    elif opt.dataset_name == "Unispectral": 
-        train_set = get_real_mosaic_training_set_opt(opt)
-        val_set = get_val_mosaic25(opt)
-    else:
-        print("dataset is illegal.")
-    train_loader = DataLoader(train_set, batch_size=opt.batchSize, shuffle=False)
-    test_loader = DataLoader(val_set, batch_size=1, shuffle=False)
-    
-    optimizer = optim.Adam(filter(lambda p: p.requires_grad, model.parameters()), lr=opt.lr)
-    
-    results = {'im_loss': [], 're_loss': [], 'all_loss': [], 'psnr': []}
-    for epoch in range(opt.start_epoch, opt.nEpochs + 1):
-        running_results = train_EI_optstep(train_loader, optimizer, model, criterion, criterion1, epoch, opt)
-        if epoch % 5 == 1:
-            test_results = val(test_loader, model, 1, opt)
-        results['im_loss'].append(running_results['im_loss'] / running_results['batch_sizes'])
-        results['re_loss'].append(running_results['re_loss'] / running_results['batch_sizes'])
-        results['all_loss'].append(running_results['all_loss'] / running_results['batch_sizes'])
-        results['psnr'].append(test_results['psnr'] / test_results['batch_sizes'] / opt.msfa_size ** 2)
-        
-        save_statistics(opt, results, epoch)
-        if epoch%5 == 0:
-            save_checkpoint(opt, model, epoch)
-
 def test_noGT(opt, model):
     print(f"===> Loading {opt.dataset_name} datasets")
     test_set = get_real_mosaic(opt)
@@ -179,45 +138,13 @@ def main(opt):
     device=torch.device("cuda") 
     
     # getNetwork function
-    if opt.network == 'noMCM':
-        model = noMCM(opt.msfa_size)
+    if opt.network == 'GMAD':
+        model = GMAD(opt.msfa_size)
         print("===> Building model: DeepNet_NRITE")
     if opt.network == 'MCAN':
         model = MCAN(opt.msfa_size)
         print("===> Building model: MCAN")
         # opt.lr = 2e-3 # which is work not good
-    if opt.network == 'USD_LSA':
-        model = USD(opt.msfa_size, 'LSA')
-        print("===> Building model: USD_LSA")
-        if opt.dataset_name in ["CAVE", "CAVE_dip"]: 
-            opt.batchSize = 1
-            opt.nEpochs = 25000
-        if opt.dataset_name in ["Stereo", "Unispectral"]: 
-            opt.batchSize = 1
-            opt.nEpochs = 14000
-        opt.batchSize = 8
-        opt.augment_flag = False
-        opt.lr = 1e-4
-        opt.step = 100000
-        opt.lr_drate = 0.5
-        opt.step_num = 1
-        opt.alpha = 1
-        opt.tran_type = 'random' # can be globalshift / random
-    if opt.network == 'SpNet':
-        model = resblock(conv_relu_res_relu_block, block_num=opt.msfa_size**2, input_channel=opt.msfa_size**2, output_channel=opt.msfa_size**2)
-        print("===> Building model: SpNet")
-        opt.lr = 1e-4
-        opt.step = 300000
-        opt.nEpochs = 30000
-    if opt.network == 'InNet':
-        model = InNet(opt.msfa_size)
-        print("===> Building model: InNet")
-        opt.lr = 5e-4
-        opt.batchSize = 4  # 7->4 RuntimeError: CUDA out of memory
-        opt.step = 50
-        opt.nEpochs = 5000
-    # new for compare
-    opt.nEpochs = 5000
     if opt.mode == 'test_noGT' or opt.mode == 'test':
         opt.patch_size = 0
     
@@ -271,9 +198,6 @@ def main(opt):
     elif opt.mode == 'test_noGT':
         print("mode: test with out GT")
         test_noGT(opt, model)
-    elif opt.mode == 'USD_EItrain':
-        print("mode: USD unsupervised training, EItrain")
-        unsupervisedTrain(opt, model)
     else:
         print("mode is illegal")
     ###########################################################

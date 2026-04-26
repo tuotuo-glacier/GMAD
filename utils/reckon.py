@@ -29,10 +29,6 @@ def flatten_and_normalize(arr):
 
 
 def normalization(x):
-    """"
-    归一化到区间{0,1]
-    返回副本
-    """
     _range = np.max(x) - np.min(x)
     return (x - np.min(x)) / _range
 
@@ -94,11 +90,6 @@ def compute_psnr(a, b, peak):
     return psnr, mse
 
 def multiband_psnr(x_true, x_pred):
-    """
-    input：多个波段
-    func：计算每个波段的PSNR并返回平均值
-    error：使用掩码来跳过最大值为零的波段
-    """
     n_bands = x_true.shape[2]
     PSNR = np.zeros(n_bands)
     MSE = np.zeros(n_bands)
@@ -142,12 +133,6 @@ def multi_psnr(img, img2, peak=1.0):
     return psnr
     
 def PSNR(pred, gt, shave_border=0):
-    """
-    input：二维数组
-    params：裁剪掉图像边缘的 shave_border 个像素
-    func：计算整体的PSNR值
-    error：在RMSE为零时返回特定的PSNR值
-    """
     height, width = pred.shape[:2]
     pred = pred[shave_border:height - shave_border, shave_border:width - shave_border]
     gt = gt[shave_border:height - shave_border, shave_border:width - shave_border]
