@@ -8,6 +8,7 @@ This is an official PyTorch implementation for "Generative Model-Assisted Demosa
     git clone
     cd GMAD
   ```
+
 2. install dependent packages
    ```python
     conda create -n GMAD python=3.10 -y
