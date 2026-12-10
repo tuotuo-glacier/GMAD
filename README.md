@@ -16,5 +16,5 @@ This is an official PyTorch implementation for "Generative Model-Assisted Demosa
     pip install --upgrade pip
     pip install -r requirements.txt
 ```
-3. down load model weight
+
    
